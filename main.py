@@ -34,8 +34,8 @@ freeze_snd = load_sound("freeze.mp3", 1.0)
 perfect_snd = load_sound("perfect.mp3", 0.8)
 purple_snd = load_sound("purple.mp3", 0.8)
 rewind_snd = load_sound("rewind.mp3", 1.0)
-snap_snd = load_sound("snap", 0.8)
-over9000_snd = load_sound("over9000", 0.7)
+snap_snd = load_sound("snap.mp3", 0.8)
+over9000_snd = load_sound("over9000.mp3", 0.7)
 
 screen = pygame.display.set_mode((400, 400))
 clock = pygame.time.Clock()
@@ -233,11 +233,9 @@ def hollow_purple(row, col):
     for i in range(GRID):
         board[row][i] = 0
         board[i][col] = 0
-    purple_fx.append([row, col, 0.7])
+    purple_fx.append([row, col, PURPLE_TIME])
 def thanos_snap():
-    plau(snap_sound)
     global snap_text_timer
-    play(explosion_snd)
     filled = [(r, c) for r in range(GRID) for c in range(GRID) if board[r][c] == 1]
     for r, c in random.sample(filled, len(filled) // 2):
         board[r][c] = 0
@@ -300,16 +298,30 @@ purple_active = False
 last_state = None
 rewind_timer = 0.0
 REWIND_TIME = 1.0
+PURPLE_TIME = 0.9
+SNAP_DELAY = 1.5
+snap_pending = 0.0
 over9000_shown = False
 over9000_timer = 0.0
 snap_text_timer = 0.0
 dust = []
 purple_fx = []
 over_font = pygame.font.SysFont("impact", 46)
+DEBUG_KEYS = {
+    pygame.K_1: "freeze",
+    pygame.K_2: "bomb",
+    pygame.K_3: "rewind",
+    pygame.K_4: "snap",
+    pygame.K_5: "purple"
+}
 
 running = True
 while running:
     dt = clock.tick(60) / 1000
+    if snap_pending > 0:
+        snap_pending -= dt
+        if snap_pending <= 0:
+            thanos_snap()
     if freeze_turns == 0 or game_over:
         shown_score = score
         shown_best = best
@@ -340,6 +352,7 @@ while running:
             over9000_shown = False
             over9000_timer = 0.0
             snap_text_timer = 0.0
+            snap_pending = 0.0
             dust.clear()
             purple_fx.clear()
             explosions.clear()
@@ -347,6 +360,11 @@ while running:
                 lava_snd.stop()
                 lava_snd.play(-1)
                 lava_snd.set_volume(0.15)
+        elif event.type == pygame.KEYDOWN and event.key in DEBUG_KEYS:
+            power_up = DEBUG_KEYS[event.key]
+        elif event.type == pygame.KEYDOWN and event.key == pygame.K_6:
+            score = 8990
+            over9000_shown = False
         elif event.type == pygame.MOUSEBUTTONDOWN and bomb_active and (event.button == 3 or (event.button == 1 and power_rect.collidepoint(event.pos))):
             bomb_active = False
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and bomb_active:
@@ -376,6 +394,9 @@ while running:
             elif power_up == "purple":
                 purple_active = True
             elif power_up == "snap":
+                play(snap_snd)
+                snap_pending = SNAP_DELAY
+                power_up = None
                 thanos_snap()
                 power_up = None
             elif power_up == "rewind" and last_state:
@@ -449,53 +470,6 @@ while running:
                    power_up = random.choice(POWERUPS)
                speed = min(4.0, 1.1 + 0.1 * (turns // 10))
                turns += 1
-               for d in dust[:]:
-                    d[0] += d[2] * dt
-                    d[1] += d[3] * dt
-                    d[4] -= dt
-                    if d[4] <= 0:
-                        dust.remove(d)
-                        continue
-                    s = pygame.Surface((6, 6), pygame.SRCALPHA)
-                    s.fill((170, 160, 160, int(255 * min(1, d[4]))))
-                    screen.blit(s, (d[0], d[1]))
-               for pf in purple_fx[:]:
-                   pf[2] -= dt
-                   if pf[2] <= 0:
-                       purple_fx.remove(pf)
-                       continue
-                   a = int(255 * pf[2] / 0.7)
-                   beam = pygame.Surface((GRID * CELL, CELL), pygame.SRCALPHA)
-                   beam.fill((170, 60, 255, a))
-                   screen.blit(beam, (BOARD_X + pf[1] * CELL, BOARD_Y))
-               if snap_text_timer > 0:
-                   snap_text_timer -= dt
-                   t = font.render("PERFECTLY BALANCED", True, (200, 160, 255))
-                   t.set_alpha(int(255 * min(1, snap_text_timer)))
-                   screen.blit(t, t.get_rect(center=(WIDTH // 2, BOARD_Y + GRID * CELL // 2)))
-               if rewind_timer > 0:
-                   rewind_timer -= dt
-                   rt = 1 - max(rewind_timer, 0) / REWIND_TIME
-                   cx, cy = WIDTH // 2, BOARD_Y + GRID * CELL // 2
-                   for k in range(3):
-                       rad = int((1 - rt) * 250) + k * 45
-                       if rad > 0:
-                           pygame.draw.circle(screen, (255, 170, 0), (cx, cy), rad, 4)
-                   t = font.render("REWIND", True, (255, 200, 60))
-                   screen.blit(t, t.get_rect(center=(cx, cy)))
-               if over9000_timer > 0:
-                over9000_timer -= dt
-                sh = int(6 * min(1, over9000_timer))
-                ox, oy = random.randint(-sh, sh), random.randint(-sh, sh)
-                al = int(255 * min(1, over9000_timer))
-                back = over_font.render("IT'S OVER 9000!", True, (200, 30, 0))
-                front = over_font.render("IT'S OVER 9000!", True, (255, 230, 60))
-                back.set_alpha(al)
-                front.set_alpha(al)
-                pos = (WIDTH // 2 + ox, BOARD_Y + 120 + oy)
-                screen.blit(back, back.get_rect(center=(pos[0] + 3, pos[1] + 3)))
-                screen.blit(front, front.get_rect(center=pos))
-
                if freeze_turns > 0:
                    freeze_turns -= 1
                else:
@@ -559,6 +533,85 @@ while running:
         size = CELL if i == dragging else TRAY_CELL
         slide = 0 if i == dragging else slides[1].value
         draw_piece(p["shape"], p["x"], p["y"] + slide, p["color"], size)
+    for pf in purple_fx[:]:
+        pf[2] -= dt
+        if pf[2] <= 0:
+            purple_fx.remove(pf)
+            continue
+        t = 1 - pf[2] / PURPLE_TIME
+        cx = BOARD_X + pf[1] * CELL + CELL // 2
+        cy = BOARD_Y + pf[0] * CELL + CELL // 2
+        if t < 0.3:
+            off = int((1 - t/ 0.3) * 120)
+            pygame.draw.circle(screen, (60, 120, 255), (cx - off, cy), 14)
+            pygame.draw.circle(screen, (255, 50, 50), (cx + off, cy), 14)
+        else:
+            k = (t - 0.3) / 0.7
+            fade = int(255 * (1 - k))
+            th = int(CELL * min(1, k / 0.15) * (1 - k * 0.6))
+            layer = pygame.Surface((GRID * CELL, GRID * CELL), pygame.SRCALPHA)
+            lx, ly = cx - BOARD_X, cy - BOARD_Y
+            for scale, rgb, a in [(1.0, (150, 40, 255), fade // 3),
+                                  (0.6, (190, 90, 255), fade // 2),
+                                  (0.25, (245, 255, 255), fade)]:
+                h = max(2, int(th * scale))
+                pygame.draw.rect(layer, (*rgb, a), (0, ly - h // 2, GRID * CELL, h))
+                pygame.draw.rect(layer, (*rgb, a), (lx - h // 2, 0, h, GRID * CELL))
+            screen.blit(layer, (BOARD_X, BOARD_Y))
+            pygame.draw.circle(screen, (220, 150, 255), (cx, cy), int(CELL * 0.6 * (1 - k)) + 6)
+    for d in dust[:]:
+                        d[0] += d[2] * dt
+                        d[1] += d[3] * dt
+                        d[4] -= dt
+                        if d[4] <= 0:
+                            dust.remove(d)
+                            continue
+                        s = pygame.Surface((6, 6), pygame.SRCALPHA)
+                        s.fill((170, 160, 160, int(255 * min(1, d[4]))))
+                        screen.blit(s, (d[0], d[1]))
+    if snap_text_timer > 0:
+                        snap_text_timer -= dt
+                        t = font.render("PERFECTLY BALANCED", True, (200, 160, 255))
+                        t.set_alpha(int(255 * min(1, snap_text_timer)))
+                        screen.blit(t, t.get_rect(center=(WIDTH // 2, BOARD_Y + GRID * CELL // 2)))
+    if rewind_timer > 0: 
+                        rewind_timer -= dt
+                        rt = 1 - max(rewind_timer, 0) / REWIND_TIME
+                        cx, cy = WIDTH // 2, BOARD_Y + GRID * CELL // 2
+                        for k in range(3):
+                           rad = int((1 - rt) * 250) + k * 45
+                           if rad > 0:
+                               pygame.draw.circle(screen, (255, 170, 0), (cx, cy), rad, 4)
+                        R = 70
+                        pygame.draw.circle(screen, (30, 15, 5), (cx, cy), R)
+                        pygame.draw.circle(screen, (255, 200, 60), (cx, cy), R, 4)
+                        for i in range(12):
+                           a = i * math.pi / 6
+                           pygame.draw.line(screen, (255, 200, 60),
+                                            (cx + math.sin(a) * (R - 10), cy - math.cos(a) * (R - 10)),
+                                            (cx + math.sin(a) * (R - 3), cy - math.cos(a) * (R - 3)), 3)
+                        a_min = -rt * math.pi * 6
+                        a_hr = a_min / 12
+                        pygame.draw.line(screen, (255, 240, 180), (cx, cy),
+                                        (cx + math.sin(a_min) * R * 0.8, cy - math.cos(a_min) * R * 0.8), 4)
+                        pygame.draw.line(screen, (255, 200, 60), (cx,  cy),
+                                        (cx + math.sin(a_hr) * R * 0.5, cy - math.cos(a_hr) * R * 0.5), 6)
+                        t = font.render("REWIND", True, (255, 200, 60))
+                        t.set_alpha(int(255 * min(1, (1 - rt) / 0.4)))
+                        screen.blit(t, t.get_rect(center=(cx, cy + R + 25)))
+    if over9000_timer > 0:
+                     over9000_timer -= dt
+                     sh = int(6 * min(1, over9000_timer))
+                     ox, oy = random.randint(-sh, sh), random.randint(-sh, sh)
+                     al = int(255 * min(1, over9000_timer))
+                     back = over_font.render("IT'S OVER 9000!", True, (200, 30, 0))
+                     front = over_font.render("IT'S OVER 9000!", True, (255, 230, 60))
+                     back.set_alpha(al)
+                     front.set_alpha(al)
+                     pos = (WIDTH // 2 + ox, BOARD_Y + 120 + oy)
+                     screen.blit(back, back.get_rect(center=(pos[0] + 3, pos[1] + 3)))
+                     screen.blit(front, front.get_rect(center=pos))
+    
     if banner_timer > 0:
         banner_timer -= 1
         t = font.render("PERFECT CLEAR 3x", True, (255, 230, 0))
