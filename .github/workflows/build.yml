@@ -1,0 +1,15 @@
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyinstaller pygame-ce
+      - run: pyinstaller --onefile --windowed --name LavaBlast main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LavaBlast-windows
+          path: dist/LavaBlast.exe
