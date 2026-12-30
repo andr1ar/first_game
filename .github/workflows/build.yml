@@ -8,7 +8,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install pyinstaller pygame-ce
-      - run: pyinstaller --onefile --windowed --name LavaBlast main.py
+      - run: pyinstaller --onefile --windowed --name LavaBlast --add-data "*.wav:." --add-data "*.mp3:." main.py
       - uses: actions/upload-artifact@v4
         with:
           name: LavaBlast-windows
